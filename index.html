@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuaderno de cargas</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#15171a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de gimnasio, directa, sin adornos
+   IDEA: la libreta de entrenamiento con discos de colores (rojo 25 kg, azul 20 kg)
+   PICTURE: la propia lista de ejercicios con sus casillas de series
+   COLOUR and TYPE: blanco tiza, negro goma, rojo disco y azul disco; Barlow Condensed + Barlow
+   LAYOUT: una columna para el pulgar, barra fija abajo con guardar */
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f2,#101214);--card:light-dark(#ffffff,#1a1d21);--ink:light-dark(#15171a,#ecebe7);--mut:light-dark(#5d636b,#9aa1a9);--line:light-dark(#dcdcd6,#2c3137);--red:#d22e3a;--blue:light-dark(#1f5fbf,#5b93f0);--ok:light-dark(#1d7a46,#4cc282)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;letter-spacing:.2px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--ink);color:var(--bg);padding:18px 16px 14px}
+.top h1{margin:0;font-size:32px;line-height:1.05}
+.top p{margin:2px 0 0;font-size:14px;opacity:.75}
+.plates{display:flex;gap:5px;margin-top:10px}.plates i{display:block;width:10px;height:28px;border-radius:3px;background:var(--red)}.plates i:nth-child(2){background:var(--blue);height:24px;margin-top:2px}.plates i:nth-child(3){background:#e8c51d;height:20px;margin-top:4px}.plates i:nth-child(4){background:#2f9d55;height:16px;margin-top:6px}
+.wrap{max-width:640px;margin:0 auto;padding:0 12px}
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line)}
+.wk{display:flex;align-items:center;gap:8px}
+.wk button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:22px}
+.wk .lab{flex:1;text-align:center}.wk .lab b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:24px;line-height:1}.wk .lab span{font-size:13px;color:var(--mut)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.seg button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.seg button:disabled{opacity:.35}
+.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{flex:1;height:40px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-weight:600}.tabs button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.phase{margin:12px 0 4px;font-size:14px;color:var(--mut)}.phase b{color:var(--ink)}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+</style>
+<header class="top"><div class="wrap" style="padding:0"><h1>Cuaderno de cargas</h1><p>Gimnasio · plan Scott Marathon 2027</p><div class="plates" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div></header>
+<div class="wrap">
+<div class="ctl">
+  <div class="wk"><button id="prev" aria-label="Semana anterior">‹</button><div class="lab"><b id="wkn">Semana 1</b><span id="wkd"></span></div><button id="next" aria-label="Semana siguiente">›</button></div>
+  <div class="seg" id="seg"></div>
+  <div class="tabs"><button id="tLog" aria-pressed="true">Sesión</button><button id="tHist" aria-pressed="false">Historial</button></div>
+</div>
+<p class="phase" id="phase"></p>
+
+<style>
+.ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.ex h2{margin:0;font-size:22px;line-height:1.1}
+.ex .g{font-size:13px;color:var(--mut)}
+.tgt{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 0;font-size:14px}.tgt span{white-space:nowrap}.tgt b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:19px}
+.sug{font-size:14px;padding:8px 10px;border-radius:10px;background:light-dark(#eef3fb,#17243a);margin:6px 0}
+.sug.up{background:light-dark(#e8f6ee,#123222)}
+.row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}
+.fld{display:flex;flex-direction:column;font-size:12px;color:var(--mut)}
+.fld input{width:76px;height:48px;font-size:20px;text-align:center;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+.fld.kg input{width:92px;border-color:var(--blue)}
+.fld input.hit{border-color:var(--ok);background:light-dark(#e8f6ee,#123222)}
+.tm{height:48px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.last{font-size:13px;color:var(--mut);margin-top:8px}
+details{margin-top:8px;font-size:14px}summary{color:var(--blue);min-height:32px;display:flex;align-items:center}
+.empty{padding:30px 14px;text-align:center;color:var(--mut)}
+</style>
+<main id="log"></main>
+
+<style>
+.hsel{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;margin-top:4px;font-size:16px}
+.hrow{display:grid;grid-template-columns:72px minmax(0,1fr) 92px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.bar{height:14px;border-radius:7px;background:var(--red)}
+.hrow .v{text-align:right;white-space:nowrap;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:18px}
+.copy{width:100%;height:48px;margin:16px 0;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+</style>
+<section id="hist" hidden>
+  <label class="fld" style="font-size:14px">Ejercicio<select id="hsel" class="hsel"></select></label>
+  <div id="hlist"></div>
+  <button class="copy" id="copy">Copiar todo para la hoja Cargas</button>
+  <p class="note" id="copymsg"></p>
+</section>
+</div>
+
+<style>
+.bot{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.bot .in{max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.save{flex:1;height:52px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:700;font-size:18px}
+.st{font-size:13px;color:var(--mut);width:120px;text-align:right}
+.timer{position:fixed;left:12px;right:12px;bottom:88px;z-index:10;max-width:616px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.timer[hidden]{display:none}
+.timer b{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:40px;line-height:1;flex:1}
+.timer button{height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:600}
+</style>
+<div class="timer" id="timer" hidden role="status"><b id="tval">1:30</b><span id="tname" style="font-size:14px"></span><button id="tstop">Listo</button></div>
+<div class="bot"><div class="in"><button class="save" id="save">Guardar sesión</button><span class="st" id="st">Sin cambios</span></div></div>
+<script>
+{
+const EJ = {"A": [{"n": "Media sentadilla (Smith o barra)", "g": "Cuádriceps, glúteos", "p": ["3×12–15", "3×5–8", "2×4–6"], "r": "2–3 min", "t": "Bajar hasta ~90° de rodilla, subir rápido. Rodillas en la línea de los pies.", "alt": "Prensa a dos piernas"}, {"n": "Prensa a una pierna", "g": "Cuádriceps", "p": ["2×12–15 c/p", "3×6–10 c/p", "2×6–8 c/p"], "r": "2 min", "t": "Rango completo sin despegar la cadera del respaldo.", "alt": "Sentadilla goblet"}, {"n": "Peso muerto rumano", "g": "Isquiotibiales, glúteos", "p": ["3×10–12", "3×6–8", "2×6"], "r": "2 min", "t": "Espalda neutra, cadera atrás, barra pegada a las piernas.", "alt": "Con mancuernas"}, {"n": "Elevación de talones de pie", "g": "Pantorrillas", "p": ["3×15", "3×10–12", "2×10–12"], "r": "60 s", "t": "1 s arriba, bajar en 2 s.", "alt": "En la prensa"}, {"n": "Jalón al pecho agarre ancho", "g": "Dorsal", "p": ["3×10–12", "3×8–12", "3×8–12"], "r": "90 s", "t": "Pecho arriba, llevar los codos hacia la cadera.", "alt": "Dominadas asistidas"}, {"n": "Remo con mancuerna a un brazo", "g": "Espalda media", "p": ["3×10–12", "3×8–12", "3×8–12"], "r": "90 s", "t": "Tirar con el codo, sin girar el torso.", "alt": "Remo en máquina"}, {"n": "Curl de bíceps con barra Z", "g": "Bíceps", "p": ["2×12", "3×8–12", "2×8–12"], "r": "60–90 s", "t": "Codos quietos al costado, bajar en 2 s.", "alt": "Curl en polea"}, {"n": "Plancha frontal + lateral", "g": "Core", "p": ["3×30 s", "3×45 s", "2×45 s"], "r": "45 s", "t": "Cuerpo en línea recta, glúteos apretados.", "alt": "Dead bug"}], "C": [{"n": "Press de banca con mancuernas", "g": "Pecho", "p": ["3×10–12", "3×8–12", "3×8–12"], "r": "2 min", "t": "Escápulas juntas y abajo; bajar hasta la línea del pecho.", "alt": "Press en máquina"}, {"n": "Remo sentado en polea, agarre neutro", "g": "Espalda media", "p": ["3×10–12", "3×8–12", "3×8–12"], "r": "90 s", "t": "Pecho alto, 1 s de pausa con los codos atrás.", "alt": "Remo con barra"}, {"n": "Press militar sentado con mancuernas", "g": "Hombros", "p": ["3×10–12", "3×8–10", "3×8–10"], "r": "2 min", "t": "Sin arquear la zona lumbar; bajar hasta la altura de las orejas.", "alt": "Press de hombros en máquina"}, {"n": "Jalón agarre cerrado neutro", "g": "Dorsal", "p": ["2×12", "3×10–12", "2×10–12"], "r": "90 s", "t": "Tirar hasta el esternón, sin balancearse.", "alt": "Pull-over en polea"}, {"n": "Elevaciones laterales", "g": "Hombro lateral", "p": ["3×12–15", "3×12–15", "3×12–15"], "r": "60 s", "t": "Subir hasta la altura del hombro, sin impulso.", "alt": "En polea"}, {"n": "Face pull", "g": "Hombro posterior, postura", "p": ["3×15", "3×12–15", "3×12–15"], "r": "60 s", "t": "Tirar la cuerda hacia la frente abriendo los codos.", "alt": "Pájaro con mancuernas"}, {"n": "Curl martillo", "g": "Bíceps, antebrazo", "p": ["2×12", "3×10–12", "2×10–12"], "r": "60 s", "t": "Agarre neutro como en el manillar.", "alt": "Curl en polea con cuerda"}, {"n": "Extensión de tríceps en polea", "g": "Tríceps", "p": ["2×12", "3×10–12", "2×10–12"], "r": "60 s", "t": "Codos pegados al cuerpo; extender completo.", "alt": "Fondos en banco"}], "B": [{"n": "Sentadilla búlgara", "g": "Cuádriceps, glúteos", "p": ["2×10 c/p", "3×6–10 c/p", "—"], "r": "2 min", "t": "Pie trasero en el banco, torso erguido.", "alt": "Zancada estática"}, {"n": "Step-up a cajón con mancuernas", "g": "Cuádriceps, glúteos", "p": ["2×10 c/p", "3×8 c/p", "—"], "r": "90 s", "t": "Cajón a la altura de la rodilla; empujar con la pierna de arriba.", "alt": "Step-up sin peso"}, {"n": "Hip thrust", "g": "Glúteos", "p": ["3×12", "3×6–10", "—"], "r": "2 min", "t": "1 s de pausa arriba, mentón al pecho.", "alt": "Puente de glúteos"}, {"n": "Flexión de cadera a una pierna (polea o banda)", "g": "Flexores de cadera", "p": ["2×12 c/p", "3×10 c/p", "—"], "r": "60 s", "t": "Rodilla al pecho controlada (fase de subida del pedal).", "alt": "Elevación de rodillas colgado"}, {"n": "Press inclinado con mancuernas", "g": "Pecho superior", "p": ["3×10–12", "3×8–12", "—"], "r": "2 min", "t": "Banco a 30°; bajar controlado.", "alt": "Press inclinado en máquina"}, {"n": "Fondos asistidos o flexiones", "g": "Pecho, tríceps", "p": ["2×máx −2", "3×8–12", "—"], "r": "90 s", "t": "Hombros abajo; no bajar más de 90° de codo.", "alt": "Flexiones con pies elevados"}, {"n": "Extensión de tríceps sobre la cabeza", "g": "Tríceps", "p": ["2×12", "2×10–12", "—"], "r": "60 s", "t": "Codos apuntando arriba, sin abrirlos.", "alt": "Con cuerda en polea"}, {"n": "Pallof press", "g": "Core antirrotación", "p": ["3×10 c/l", "3×10 c/l", "—"], "r": "45 s", "t": "Brazos extendidos sin dejar que la polea te gire.", "alt": "Plancha con toque de hombros"}], "D": [{"n": "Press inclinado con mancuernas", "g": "Pecho superior", "p": ["—", "—", "3×8–12"], "r": "2 min", "t": "Banco a 30°; bajar controlado.", "alt": "Press inclinado en máquina"}, {"n": "Dominadas asistidas", "g": "Dorsal", "p": ["—", "—", "3×6–10"], "r": "2 min", "t": "Rango completo, sin balanceo.", "alt": "Jalón al pecho"}, {"n": "Remo con pecho apoyado", "g": "Espalda media", "p": ["—", "—", "3×8–12"], "r": "90 s", "t": "Pecho en el banco inclinado, tirar con los codos.", "alt": "Remo en máquina"}, {"n": "Elevaciones laterales", "g": "Hombro lateral", "p": ["—", "—", "3×12–15"], "r": "60 s", "t": "Sin impulso.", "alt": "En polea"}, {"n": "Fondos asistidos o flexiones", "g": "Pecho, tríceps", "p": ["—", "—", "2×8–12"], "r": "90 s", "t": "Hombros abajo.", "alt": "Flexiones"}, {"n": "Curl inclinado con mancuernas", "g": "Bíceps", "p": ["—", "—", "2×10–12"], "r": "60 s", "t": "Brazos colgando detrás del cuerpo.", "alt": "Curl en polea"}, {"n": "Extensión de tríceps en polea", "g": "Tríceps", "p": ["—", "—", "2×10–12"], "r": "60 s", "t": "Codos pegados.", "alt": "Fondos en banco"}, {"n": "Pallof press + plancha lateral", "g": "Core", "p": ["—", "—", "3×10 c/l + 2×45 s"], "r": "45 s", "t": "Sin rotar la cadera.", "alt": "Dead bug"}]};
+const START = new Date(2026, 11, 7);
+const DAY = 864e5;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtD = d => d.toLocaleDateString('es-UY', {day:'2-digit', month:'2-digit'});
+const kgf = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
+
+let wk = Math.min(13, Math.max(1, Math.floor((new Date().setHours(0,0,0,0) - START) / DAY / 7) + 1));
+let rut = null, tab = 'log';
+let sessions = {};          // id -> {wk, rut, ts, items:{name:{kg, reps:[]}}}
+let draft = null, dirty = false, store = null;
+
+function avail(w){
+  const r = ['A','C'];
+  if (w <= 8 && w !== 4 && w !== 8) r.push('B');
+  if (w === 9 || w === 11 || w === 12) r.push('D');
+  return w === 14 ? [] : r;
+}
+function defRut(w){
+  const d = new Date().getDay(), a = avail(w);
+  const pick = d === 1 ? 'A' : d === 3 ? 'C' : d === 4 ? (a.includes('B') ? 'B' : a.includes('D') ? 'D' : 'A') : 'A';
+  return a.includes(pick) ? pick : a[0];
+}
+function col(w){ return w <= 2 ? 0 : w <= 8 ? 1 : 2; }
+function parse(s){
+  if (!s || s === '—') return null;
+  const m = s.match(/^(\d+)×(.*)$/); if (!m) return null;
+  const part = m[2].split('+')[0];
+  const sec = /\d\s*s\b/.test(part);
+  if (/máx/.test(part)) return {sets:+m[1], lo:null, hi:null, sec:false, txt:s};
+  const n = (part.match(/\d+/g) || []).map(Number);
+  return {sets:+m[1], lo:n[0] ?? null, hi:(part.includes('–') ? n[1] : n[0]) ?? null, sec, txt:s};
+}
+function target(w, ex){
+  let t = parse(ex.p[col(w)]);
+  if (!t && w === 13) t = parse(ex.p[2]) || parse(ex.p[1]);
+  if (!t) return null;
+  t = {...t};
+  if (w === 4 || w === 8) { t.sets = Math.ceil(t.sets / 2); t.note = 'Descarga: mitad de series y 10 % menos de peso'; }
+  if (w === 13) { t.sets = 2; t.note = 'Afinamiento: 60–70 % del peso, sin fatiga'; }
+  return t;
+}
+function phaseTxt(w){
+  if (w <= 2) return ['Adaptación', 'Piernas 3×12–15 a RPE 6–7 · tren superior 3×10–12 a RPE 7'];
+  if (w === 4 || w === 8) return ['Descarga', 'Mitad de series, 10 % menos de peso'];
+  if (w <= 8) return ['Fuerza / volumen', 'Piernas pesado a RPE 8 · tren superior 3×8–12 a RPE 8'];
+  if (w <= 12) return ['Mantenimiento de piernas', 'Piernas 2×4–6 sin fallo · tren superior sigue 3×8–12'];
+  if (w === 13) return ['Afinamiento', 'Todo liviano, 2 series'];
+  return ['Semana de carrera', 'Sin gimnasio'];
+}
+const sid = (w, r) => 's' + String(w).padStart(2,'0') + r;
+const inc = name => /mancuerna/i.test(name) ? 2 : 2.5;
+
+function lastFor(name, w){
+  let best = null;
+  for (const s of Object.values(sessions)) {
+    const it = s.items && s.items[name];
+    if (!it || !(it.kg > 0 || (it.reps || []).some(x => x > 0))) continue;
+    if (s.wk > w || (s.wk === w && s.rut === rut)) continue;
+    if (!best || s.wk > best.s.wk || (s.wk === best.s.wk && s.ts > best.s.ts)) best = {s, it};
+  }
+  return best;
+}
+function suggest(ex, t){
+  const L = lastFor(ex.n, wk);
+  if (!L || !t) return {html:'Primera vez: elegí un peso con el que llegues justo al mínimo del rango.', cls:''};
+  const {it, s} = L, reps = (it.reps || []).filter(x => x > 0);
+  if (t.sec) {
+    const ok = reps.length >= t.sets && reps.every(x => x >= (t.hi || 0));
+    return {html: ok ? `Completaste ${esc(t.hi)} s: sumá 5–10 s o un apoyo menos.` : `Buscá ${esc(t.hi)} s en todas las series.`, cls: ok ? 'up' : '', kg: it.kg};
+  }
+  if (!(it.kg > 0)) return {html:'Última vez sin peso anotado.', cls:''};
+  if (it.hi && t.hi && it.hi !== t.hi) return {html:`Cambió el rango (${esc(it.lo)}–${esc(it.hi)} → ${esc(t.lo)}–${esc(t.hi)}). Ajustá el peso desde ${kgf(it.kg)} kg hasta que el rango cueste.`, cls:'', kg: it.kg};
+  const ok = t.hi && reps.length >= t.sets && reps.every(x => x >= t.hi);
+  if (ok) { const n = it.kg + inc(ex.n); return {html:`Completaste el rango en la semana ${s.wk}: subí a <b>${kgf(n)} kg</b>.`, cls:'up', kg:n}; }
+  return {html:`Mantené <b>${kgf(it.kg)} kg</b> hasta hacer ${esc(t.hi ?? '')} repeticiones en todas las series.`, cls:'', kg: it.kg};
+}
+
+function loadDraft(){
+  const s = sessions[sid(wk, rut)];
+  draft = s ? JSON.parse(JSON.stringify(s.items || {})) : {};
+  dirty = false; status(s ? 'Guardada ' + new Date(s.ts).toLocaleDateString('es-UY') : 'Sin cambios');
+}
+function status(t){ $('st').textContent = t; }
+
+function renderCtl(){
+  const d0 = new Date(START.getTime() + (wk - 1) * 7 * DAY), d1 = new Date(d0.getTime() + 6 * DAY);
+  $('wkn').textContent = 'Semana ' + wk; $('wkd').textContent = fmtD(d0) + ' – ' + fmtD(d1);
+  const a = avail(wk), names = {A:'A · Lun', C:'C · Mié', B:'B · Jue', D:'D · Jue'};
+  $('seg').innerHTML = ['A','C','B','D'].map(r => `<button data-r="${r}" aria-pressed="${r === rut}" ${a.includes(r) ? '' : 'disabled'}>${names[r]}</button>`).join('');
+  const [p, d] = phaseTxt(wk);
+  $('phase').innerHTML = `<b>${esc(p)}</b> · ${esc(d)}`;
+  $('prev').disabled = wk <= 1; $('next').disabled = wk >= 14;
+}
+
+function renderLog(){
+  const m = $('log');
+  if (!rut) { m.innerHTML = '<div class="empty">Semana de carrera: sin gimnasio. Suerte en Minas.</div>'; return; }
+  m.innerHTML = EJ[rut].map((ex, i) => {
+    const t = target(wk, ex);
+    if (!t) return '';
+    const it = draft[ex.n] || {}, sg = suggest(ex, t);
+    const reps = Array.from({length: t.sets}, (_, k) => {
+      const v = (it.reps || [])[k];
+      const hit = v && t.hi && v >= t.hi ? 'hit' : '';
+      return `<label class="fld">${t.sec ? 'Seg' : 'Serie'} ${k+1}<input class="${hit}" data-i="${i}" data-k="${k}" inputmode="numeric" pattern="[0-9]*" value="${v ?? ''}" placeholder="${esc(t.hi ?? '')}"></label>`;
+    }).join('');
+    const L = lastFor(ex.n, wk);
+    const last = L ? `Última vez (sem. ${L.s.wk}): ${L.it.kg > 0 ? kgf(L.it.kg) + ' kg · ' : ''}${(L.it.reps || []).filter(x => x).map(esc).join(' / ')}` : '';
+    const kgIn = t.sec ? '' : `<label class="fld kg">Kg<input data-i="${i}" data-kg="1" inputmode="decimal" value="${it.kg ?? ''}" placeholder="${sg.kg ? kgf(sg.kg) : ''}"></label>`;
+    return `<article class="ex"><h2>${esc(ex.n)}</h2><div class="g">${esc(ex.g)}</div>
+      <div class="tgt"><span><b>${esc(t.sets)}×${t.lo == null ? 'máx −2' : esc(t.lo) + (t.hi !== t.lo ? '–' + esc(t.hi) : '')}${t.sec ? ' s' : ''}</b></span><span>Pausa ${esc(ex.r)}</span>${t.note ? `<span>${esc(t.note)}</span>` : ''}</div>
+      <div class="sug ${sg.cls}">${sg.html}</div>
+      <div class="row">${kgIn}${reps}<button class="tm" data-t="${esc(ex.r)}" data-n="${esc(ex.n)}">Pausa ▶</button></div>
+      ${last ? `<div class="last">${last}</div>` : ''}
+      <details><summary>Técnica y alternativa</summary><p>${esc(ex.t)}</p><p>Si está ocupado: ${esc(ex.alt)}</p></details></article>`;
+  }).join('');
+}
+
+function renderHist(){
+  const all = [...new Set(Object.values(EJ).flat().map(e => e.n))];
+  const sel = $('hsel'), cur = sel.value || all[0];
+  sel.innerHTML = all.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const rows = Object.values(sessions).filter(s => s.items && s.items[cur] && (s.items[cur].kg > 0 || (s.items[cur].reps || []).some(x => x)))
+    .sort((a, b) => a.wk - b.wk || a.ts - b.ts);
+  const max = Math.max(1, ...rows.map(s => s.items[cur].kg || 0));
+  $('hlist').innerHTML = rows.length ? rows.map(s => {
+    const it = s.items[cur];
+    return `<div class="hrow"><span>Sem. ${s.wk} · ${esc(s.rut)}</span><div class="bar" style="width:${Math.max(4, (it.kg || 0) / max * 100)}%"></div><span class="v">${it.kg ? kgf(it.kg) + ' kg' : ''} ${esc((it.reps || []).filter(x => x).join('/'))}</span></div>`;
+  }).join('') : '<div class="empty">Todavía no hay registros de este ejercicio.</div>';
+}
+
+function render(){
+  renderCtl();
+  $('log').hidden = tab !== 'log'; $('hist').hidden = tab !== 'hist';
+  $('tLog').setAttribute('aria-pressed', tab === 'log'); $('tHist').setAttribute('aria-pressed', tab === 'hist');
+  if (tab === 'log') renderLog(); else renderHist();
+}
+
+/* ---------- almacenamiento: base de datos de Claude o, si no hay, el teléfono ---------- */
+const local = {
+  key: 'cuaderno-cargas-v1',
+  all(){ try { return JSON.parse(localStorage.getItem(this.key) || '{}'); } catch { return {}; } },
+  async put(id, s){ const a = this.all(); a[id] = s; try { localStorage.setItem(this.key, JSON.stringify(a)); } catch { throw new Error('No se pudo guardar en el teléfono'); } }
+};
+sessions = local.all();
+
+async function connect(){
+  try {
+    if (!window.claude || !claude.use) return;
+    const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+    const uid = user && await user.id();
+    if (!db || !uid) return;
+    const colRef = db.collection('data/users/' + uid);
+    store = {
+      async put(id, s){ await colRef.doc(id).set(s); await local.put(id, s); }
+    };
+    colRef.onSnapshot(snap => {
+      const remote = {};
+      snap.docs.forEach(d => { const v = d.data(); if (v && v.wk) remote[d.id] = v; });
+      const loc = local.all();
+      for (const [k, v] of Object.entries(loc)) if (!remote[k] || (v.ts || 0) > (remote[k].ts || 0)) { remote[k] = v; colRef.doc(k).set(v).catch(() => {}); }
+      sessions = remote;
+      if (!dirty) loadDraft();
+      render();
+    }, () => status('Guardando solo en el teléfono'));
+  } catch { /* sin conexión a Claude: queda el teléfono */ }
+}
+
+let saving = false;
+async function save(){
+  if (!rut || saving) return;
+  saving = true; status('Guardando…');
+  const s = {wk, rut, ts: Date.now(), items: {}};
+  for (const [n, it] of Object.entries(draft)) {
+    const ex = EJ[rut].find(e => e.n === n), t = ex && target(wk, ex);
+    if (!t) continue;
+    s.items[n] = {kg: +it.kg || 0, reps: (it.reps || []).map(x => +x || 0), lo: t.lo, hi: t.hi};
+  }
+  try {
+    sessions[sid(wk, rut)] = s;
+    await (store || local).put(sid(wk, rut), s);
+    dirty = false; status('Guardada ✓');
+  } catch (e) { status('No se guardó: reintentá'); }
+  saving = false;
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || el.dataset.i == null) return;
+  const ex = EJ[rut][+el.dataset.i], it = draft[ex.n] || (draft[ex.n] = {kg:'', reps:[]});
+  const v = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
+  if (el.dataset.kg) it.kg = v; else { it.reps[+el.dataset.k] = v; const t = target(wk, ex); el.classList.toggle('hit', !!(t && t.hi && +v >= t.hi)); }
+  dirty = true; status('Sin guardar');
+});
+$('seg').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (!b || b.disabled) return; if (dirty) save(); rut = b.dataset.r; loadDraft(); render(); });
+$('prev').onclick = () => { if (dirty) save(); wk = Math.max(1, wk - 1); rut = avail(wk).includes(rut) ? rut : defRut(wk); loadDraft(); render(); };
+$('next').onclick = () => { if (dirty) save(); wk = Math.min(14, wk + 1); rut = avail(wk).includes(rut) ? rut : defRut(wk); loadDraft(); render(); };
+$('tLog').onclick = () => { tab = 'log'; render(); };
+$('tHist').onclick = () => { if (dirty) save(); tab = 'hist'; render(); };
+$('hsel').onchange = renderHist;
+$('save').onclick = save;
+
+let tid = null;
+$('log').addEventListener('click', e => {
+  const b = e.target.closest('.tm'); if (!b) return;
+  const m = b.dataset.t.match(/(\d+)(?:[–-](\d+))?\s*(min|s)/);
+  let secs = 90; if (m) secs = (+(m[2] || m[1])) * (m[3] === 'min' ? 60 : 1);
+  if (m && m[3] === 'min' && !m[2]) secs = +m[1] * 60;
+  clearInterval(tid); const end = Date.now() + secs * 1000;
+  $('tname').textContent = b.dataset.n; $('timer').hidden = false;
+  const tick = () => { const r = Math.max(0, Math.round((end - Date.now()) / 1000)); $('tval').textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); if (!r) { clearInterval(tid); $('tval').textContent = '¡Serie!'; try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch {} } };
+  tick(); tid = setInterval(tick, 500);
+});
+$('tstop').onclick = () => { clearInterval(tid); $('timer').hidden = true; };
+
+$('copy').onclick = async () => {
+  const lines = [];
+  for (const r of ['A','C','B','D']) for (const ex of EJ[r]) {
+    const cells = [];
+    for (let w = 1; w <= 13; w++) { const s = sessions[sid(w, r)], it = s && s.items[ex.n]; const reps = it ? (it.reps || []).filter(x => x) : []; cells.push(it && reps.length ? (it.kg ? kgf(it.kg) + '×' : '') + reps[reps.length - 1] : ''); }
+    lines.push([r, ex.n, ...cells].join('\t'));
+  }
+  try { await navigator.clipboard.writeText(lines.join('\n')); $('copymsg').textContent = 'Copiado. En la hoja Cargas, pegá en la celda A3 (planilla en línea) o A5 (Excel).'; }
+  catch { $('copymsg').textContent = 'No se pudo copiar desde aquí.'; }
+};
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+rut = defRut(wk); loadDraft(); render(); connect();
+}
+
+</script>
+</body>
+</html>
