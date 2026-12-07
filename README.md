@@ -1,10 +1,11 @@
-# Cuaderno de cargas
+# Plan Minas 2027
 
-App web para el celular: registro de pesos y repeticiones del gimnasio del plan Scott Marathon 2027 (rutinas A, B, C y D, semanas 1–13).
+App web para el celular con el plan de 14 semanas hacia la Scott Marathon (Minas, 12–14 de marzo de 2027).
 
-- Sugiere el peso de la próxima sesión por doble progresión.
-- Temporizador de pausa por ejercicio.
-- Historial por ejercicio y copia en formato de la hoja Cargas.
-- Los datos se guardan en el navegador del teléfono (localStorage). Instalable: "Agregar a pantalla de inicio".
+- **Hoy:** sesión del día, registro (hecho, minutos, FC, notas) y comida del día con macros según el peso.
+- **Calendario:** las 14 semanas, coloreadas por tipo de día, con horas planificadas y reales.
+- **Gimnasio:** rutinas A, B, C y D por fase, registro de cargas, sugerencia de peso (doble progresión) y temporizador de pausa.
+- **Bici:** zonas de FC, horas por semana (plan vs real), salidas clave y comida en la bici.
+- **Comida:** registro de peso, objetivos por tipo de día, porciones, comidas fijas y menú semanal.
 
-Publicada con GitHub Pages desde la rama `main`.
+Los datos se guardan en el navegador del teléfono (localStorage). Se puede instalar con "Agregar a pantalla de inicio".
