@@ -78,6 +78,7 @@ details>summary{cursor:pointer;color:var(--blue);font-weight:600;padding:6px 0}
 <style>
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
 .seg button{height:38px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px}
+.log .kl{grid-column:1/-1;margin:2px 0;color:var(--mut)}.log .kl b{color:var(--ink)}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0}.seg2 button{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px}.seg2 button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .ex ol{margin:4px 0 6px;padding-left:18px}.ex ol li{margin:2px 0}.ex p.sm{margin:4px 0}
 .seg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}.seg button:disabled{opacity:.3}
@@ -260,15 +261,35 @@ const pesos = () => (D.peso && D.peso.e) || {};
 function pesoAt(d){ const e = pesos(), k = Object.keys(e).filter(x => x <= d).sort(); return k.length ? +e[k[k.length - 1]] : 91; }
 function prom7(d){ const e = pesos(), v = Object.keys(e).filter(x => x <= d && x > addD(d, -7)).map(k => +e[k]); return v.length ? v.reduce((a, b) => a + b) / v.length : null; }
 function met(z, gym){ if (gym) return 5; if (/Test/.test(z)) return 10; if (/Carrera/.test(z)) return 9; if (/Z4/.test(z)) return 9.5; if (/Z3/.test(z)) return 8.5; if (/Z2/.test(z) && !/Z1/.test(z)) return 7.5; return 6; }
+/* calorías activas por sesión: reloj > FC (Keytel 2005) > tabla MET; se descuenta 1 MET (lo que gastarías quieto) */
+const keytel = (hr, w, min) => Math.max(0, (-55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * EDAD) / 4.184) * min;
+const gymMet = wk => wk >= 3 && wk <= 8 ? 5 : 3.5;
+function sesK(d){
+  const p = BYD[d], lg = D[dk(d)] || {}, w = pesoAt(d), r = {b: null, g: null, tot: 0, real: false};
+  if (!p) return r;
+  const real = !!(lg.h || +lg.m || +lg.kb || +lg.kx); r.real = real;
+  if (lg.h === 'No' && !+lg.kb && !+lg.kx) return r;
+  if (!p.min && !+lg.m && !+lg.kb && !+lg.kx) return r;
+  const tot = +lg.m || (lg.h === 'Parcial' ? p.min * 0.5 : p.min), gym = isGym(p);
+  const b0 = gym ? (p.bk ?? 40) : tot, bm = gym ? Math.min(b0, tot) : tot, gm = gym ? Math.max(0, tot - b0) : 0;
+  const z = gym ? p.z.split(' + ')[0] : p.z, rest = m => w * m / 60;
+  if (+lg.kb) r.b = {k: Math.max(0, +lg.kb - rest(bm)), src: 'reloj', min: bm};
+  else if (+lg.f && bm) r.b = {k: Math.max(0, keytel(+lg.f, w, bm) - rest(bm)), src: 'FC', min: bm};
+  else if (bm) r.b = {k: (met(z) - 1) * w * bm / 60, src: real ? 'tabla' : 'plan', min: bm};
+  if (gym) { if (+lg.kx) r.g = {k: Math.max(0, +lg.kx - rest(gm)), src: 'reloj', min: gm};
+    else if (gm) r.g = {k: (gymMet(p.wk) - 1) * w * gm / 60, src: real ? 'tabla' : 'plan', min: gm}; }
+  r.tot = Math.round((r.b ? r.b.k : 0) + (r.g ? r.g.k : 0)); return r;
+}
+function planK(d){ const p = BYD[d], w = pesoAt(d); if (!p || !p.min) return 0; const gym = isGym(p), b0 = gym ? (p.bk ?? 40) : p.min, bm = Math.min(b0, p.min), gm = gym ? Math.max(0, p.min - b0) : 0;
+  return (met(gym ? p.z.split(' + ')[0] : p.z) - 1) * w * bm / 60 + (gym ? (gymMet(p.wk) - 1) * w * gm / 60 : 0); }
+const srcTxt = {reloj: 'reloj', FC: 'por FC', tabla: 'estimado', plan: 'según plan'};
+function kLine(d){ const k = sesK(d); if (!k.b && !k.g) return 'Sin sesión con gasto.';
+  const part = (n, x) => x ? `${n} <b>${Math.round(x.k)}</b> (${srcTxt[x.src]})` : '';
+  return `Calorías activas: ${[part('bici', k.b), part('gym', k.g)].filter(Boolean).join(' + ')} = <b>${k.tot} kcal</b>`; }
 function gasto(d){
   const p = BYD[d], lg = D[dk(d)] || {}, w = pesoAt(d);
   const bmr = 10 * w + 6.25 * ALT - 5 * EDAD + 5, base = bmr * 1.35;
-  let ex = 0;
-  if (p && p.min) {
-    const tot = lg.m ? +lg.m : (lg.h === 'No' ? 0 : p.min);
-    if (isGym(p)) { const b0 = p.bk ?? 40, bk = Math.min(b0, tot); ex = (met(p.z.split(' + ')[0]) - 1) * w * bk / 60 + (5 - 1) * w * Math.max(0, tot - b0) / 60; }
-    else ex = (met(p.z) - 1) * w * tot / 60;
-  }
+  const ex = sesK(d).tot;
   return {bmr: Math.round(bmr), base: Math.round(base), ex: Math.round(ex), total: Math.round(base + ex)};
 }
 function ingesta(d){ const p = BYD[d], lg = D[dk(d)] || {}; if (!p) return null; const t = X.tipos.find(x => x[0] === p.com) || X.tipos[0], w = pesoAt(d); const k = Math.round(4 * (t[2] + t[3]) * w + 9 * t[4] * w); return lg.c === 'Sí' ? k : lg.c === 'Parcial' ? null : lg.c === 'No' ? null : k; }
@@ -308,7 +329,9 @@ function vHoy(){
   <section class="card ses"><h2>${esc(p.ses)}</h2><div class="m">${p.min ? `<span class="big">${p.min} min</span>` : ''}${chip(p.z, 'var(--soft)')}${chip(p.com)}</div>
     <div>${esc(p.det)}</div>
     ${isGym(p) ? `<button class="go" id="goGym">Abrir rutina ${rutOf(p)} y anotar cargas</button>` : ''}
-    <div class="log"><label>Hecho<select id="lh">${opt(lg.h || '', ['', 'Sí', 'Parcial', 'No'])}</select></label><label>Min reales<input id="lm" inputmode="numeric" value="${esc(lg.m ?? '')}" placeholder="${p.min || ''}"></label><label>FC media<input id="lf" inputmode="numeric" value="${esc(lg.f ?? '')}" placeholder="lpm"></label>
+    <div class="log"><label>Hecho<select id="lh">${opt(lg.h || '', ['', 'Sí', 'Parcial', 'No'])}</select></label><label>Min reales<input id="lm" inputmode="numeric" value="${esc(lg.m ?? '')}" placeholder="${p.min || ''}"></label><label>FC media${isGym(p) ? ' bici' : ''}<input id="lf" inputmode="numeric" value="${esc(lg.f ?? '')}" placeholder="lpm"></label>
+    <label>kcal ${isGym(p) ? 'bici ' : ''}reloj<input id="lkb" inputmode="numeric" value="${esc(lg.kb ?? '')}" placeholder="opcional"></label>${isGym(p) ? `<label>kcal gym reloj<input id="lkx" inputmode="numeric" value="${esc(lg.kx ?? '')}" placeholder="opcional"></label>` : ''}
+    <p class="sm kl" id="kl">${kLine(cur)}</p>
     <textarea class="nt" id="ln" rows="1" placeholder="Notas: sensaciones, clima, molestias">${esc(lg.n ?? '')}</textarea></div></section>
   <section class="card"><h3 style="font-size:18px">Comida · ${chip(p.com)}</h3><div class="sm mut">${esc(mc.t[1])} · peso ${num(peso())} kg</div>
     <div class="mac"><div><b>${mc.kcal.toLocaleString('es-UY')}</b><span>kcal</span></div><div><b>${mc.cho}</b><span>carbos g</span></div><div><b>${mc.p}</b><span>proteína g</span></div><div><b>${mc.g}</b><span>grasa g</span></div></div>
@@ -319,7 +342,7 @@ function vHoy(){
     <div class="log" style="grid-template-columns:minmax(0,1fr)"><label>¿Cumpliste la comida del día?<select id="rc">${opt(lg.c || '', ['', 'Sí', 'Parcial', 'No'])}</select></label></div></section>
   <section class="card"><h3 style="font-size:18px">Balance estimado</h3>
     <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${g.total.toLocaleString('es-UY')}</b><span>gasto kcal</span></div><div><b>${mc.kcal.toLocaleString('es-UY')}</b><span>objetivo comida</span></div><div><b class="${mc.kcal - g.total < 0 ? 'neg' : ''}">${(mc.kcal - g.total > 0 ? '+' : '') + (mc.kcal - g.total).toLocaleString('es-UY')}</b><span>balance kcal</span></div></div>
-    <p class="sm mut">Gasto = basal ${g.bmr.toLocaleString('es-UY')} × 1,35 (vida diaria) + entrenamiento ${g.ex.toLocaleString('es-UY')} kcal${lg.m ? ' (con tus minutos reales)' : ' (con los minutos del plan)'}. Estimación ±10–20 %: la balanza confirma. ${ing == null && lg.c ? 'Como no cumpliste la comida, el balance real es distinto.' : ''}</p></section>
+    <p class="sm mut">Gasto = basal ${g.bmr.toLocaleString('es-UY')} × 1,35 (vida diaria) + entrenamiento ${g.ex.toLocaleString('es-UY')} kcal (${sesK(cur).real ? 'con lo que anotaste' : 'según plan'}). Estimación ±20–30 %: la balanza confirma. ${ing == null && lg.c ? 'Como no cumpliste la comida, el balance real es distinto.' : ''}</p></section>
   <div class="svd" id="lsv"></div>
   <section class="card sm"><b class="c" style="font-size:15px">Semana ${p.wk}</b> · ${esc(wi[3])}</section>`;
   $('hp').disabled = cur <= FIRST; $('hn').disabled = cur >= LAST;
@@ -329,15 +352,15 @@ function vHoy(){
   let t = null, sen = lg.e || '';
   const val = (id, re) => $(id) ? $(id).value.replace(',', '.').replace(re, '') : '';
   const sv = () => { clearTimeout(t); $('lsv').textContent = 'Guardando…'; t = setTimeout(async () => {
-    const day = cur, doc = {h: $('lh').value, m: val('lm', /\D/g), f: val('lf', /\D/g), n: $('ln').value.slice(0, 500), r: val('rr', /\D/g), s: val('rs', /[^0-9.]/g), e: sen, c: $('rc').value, w: $('rw') ? val('rw', /[^0-9.]/g) : (lg.w || '')};
-    let ok = await put(dk(day), doc);
+    const day = cur, doc = {h: $('lh').value, m: val('lm', /\D/g), f: val('lf', /\D/g), n: $('ln').value.slice(0, 500), r: val('rr', /\D/g), s: val('rs', /[^0-9.]/g), e: sen, c: $('rc').value, kb: val('lkb', /\D/g), kx: $('lkx') ? val('lkx', /\D/g) : (lg.kx || ''), w: $('rw') ? val('rw', /[^0-9.]/g) : (lg.w || '')};
+    let ok = await put(dk(day), doc); if ($('kl') && day === cur) $('kl').innerHTML = kLine(day);
     const pv = parseFloat(val('rp', /[^0-9.]/g)), e = {...pesos()};
     if (pv > 40 && pv < 200 && +e[day] !== pv) { e[day] = pv; ok = await put('peso', {e}) && ok; }
     else if (!$('rp').value && e[day] != null) { delete e[day]; ok = await put('peso', {e}) && ok; }
     if ($('lsv')) $('lsv').textContent = ok ? 'Guardado ✓' : 'Guardado en el teléfono';
   }, 700); };
   ['lh', 'rc'].forEach(id => $(id).addEventListener('change', sv));
-  ['lm', 'lf', 'ln', 'rp', 'rr', 'rs', 'rw'].forEach(id => $(id) && $(id).addEventListener('input', sv));
+  ['lm', 'lf', 'lkb', 'lkx', 'ln', 'rp', 'rr', 'rs', 'rw'].forEach(id => $(id) && $(id).addEventListener('input', sv));
   $('re').onclick = e => { const b = e.target.closest('button'); if (!b) return; sen = sen === b.dataset.e ? '' : b.dataset.e; $('re').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.e === sen)); sv(); };
 }
 
@@ -536,6 +559,12 @@ function vProg(){
   const tests = PLAN.filter(p => /^Test/.test(p.ses)).map(p => [p.d, (D[dk(p.d)] || {}).f]);
   const last7 = Array.from({length: 7}, (_, i) => D[dk(addD(TODAY, -i))] || {});
   const avgOf = k => { const v = last7.map(l => +l[k]).filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b) / v.length : null; };
+  const kw = Array.from({length: 14}, (_, i) => i + 1).map(wk => { const ds = PLAN.filter(p => p.wk === wk);
+    const plan = ds.reduce((a, p) => a + planK(p.d), 0), past = ds.filter(p => p.d <= TODAY);
+    const real = past.reduce((a, p) => { const k = sesK(p.d); return a + (k.real ? k.tot : 0); }, 0), n = past.filter(p => sesK(p.d).real).length;
+    return {wk, plan, real, n, src: past.flatMap(p => { const k = sesK(p.d); return k.real ? [k.b, k.g].filter(Boolean).map(x => x.src) : []; })}; });
+  const kmx = Math.max(1, ...kw.map(x => Math.max(x.plan, x.real))), kDone = kw.filter(x => x.n), kTot = kDone.reduce((a, x) => a + x.real, 0);
+  const kDays = PLAN.filter(p => p.d <= TODAY && sesK(p.d).real).length, kSrc = kw.flatMap(x => x.src), kRel = kSrc.filter(x => x === 'reloj').length;
   const cint = PLAN.filter(p => +(D[dk(p.d)] || {}).w).map(p => [p.d, +D[dk(p.d)].w]);
   $('v-prog').innerHTML = `${alertHTML(alertas(TODAY))}
   <section class="card"><h3 style="font-size:18px">Peso</h3>
@@ -545,6 +574,11 @@ function vProg(){
   <section class="card"><h3 style="font-size:18px">Semana a semana</h3>${weeks.length ? `<table><tr><th>Sem.</th><th class="n">Sesiones</th><th class="n">Comida ok</th><th class="n">Balance est.</th></tr>
     ${weeks.map(x => `<tr><td>S${x.wk}</td><td class="n">${num(x.done)}/${x.n}</td><td class="n">${x.comN ? x.com + '/' + x.comN : '—'}</td><td class="n">${x.bN ? (x.bal > 0 ? '+' : '') + Math.round(x.bal).toLocaleString('es-UY') + ' kcal ≈ ' + num(x.bal / 7700) + ' kg' : '—'}</td></tr>`).join('')}</table>
     <p class="sm mut">Balance solo de los días con la comida cumplida. 7.700 kcal ≈ 1 kg de grasa (aproximado).</p>` : '<p class="sm mut">Se completa a medida que marcás sesiones y comidas.</p>'}</section>
+  <section class="card"><h3 style="font-size:18px">Calorías de entrenamiento</h3>
+    <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${Math.round(kTot).toLocaleString('es-UY')}</b><span>kcal acumuladas</span></div><div><b>${kDays ? Math.round(kTot / kDays).toLocaleString('es-UY') : '—'}</b><span>por día anotado</span></div><div><b>${kSrc.length ? Math.round(kRel / kSrc.length * 100) + ' %' : '—'}</b><span>del reloj</span></div></div>
+    <p class="sm mut">Celeste: plan · rojo: hecho (kcal activas por semana)</p>
+    ${kw.map(x => `<div class="bar"><span>S${x.wk}</span><div class="tr"><div class="p" style="width:${x.plan / kmx * 100}%"></div><div class="r" style="width:${x.real / kmx * 100}%"></div></div><span class="n">${(x.real / 1000).toFixed(1).replace('.', ',')}/${(x.plan / 1000).toFixed(1).replace('.', ',')} mil</span></div>`).join('')}
+    <p class="sm mut">Activas = sin contar lo que gastarías quieto. Fuente por sesión: reloj si lo cargás, si no FC media (bici) o tabla de esfuerzo (gym). Margen ±20–30 %: sirve para comparar semanas. No comas de más para "reponerlas"; la balanza manda.</p></section>
   <section class="card"><h3 style="font-size:18px">Recuperación · últimos 7 días</h3>
     <div class="mac" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>${avgOf('r') ? Math.round(avgOf('r')) : '—'}</b><span>FC reposo</span></div><div><b>${avgOf('s') ? num(avgOf('s')) : '—'}</b><span>sueño h</span></div><div><b>${avgOf('e') ? num(avgOf('e')) : '—'}</b><span>sensación /5</span></div></div>
     ${cint.length ? `<p class="sm">Cintura: ${cint.map(c => fd(c[0]).slice(4) + ' ' + num(c[1]) + ' cm').join(' · ')}${cint.length > 1 ? ` (<b>${num(cint[cint.length - 1][1] - cint[0][1])} cm</b>)` : ''}</p>` : ''}</section>
