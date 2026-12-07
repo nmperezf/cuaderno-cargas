@@ -1,0 +1,9 @@
+{
+  "name": "plan-minas-2027",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App del plan Scott Marathon 2027 con sincronización propia",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

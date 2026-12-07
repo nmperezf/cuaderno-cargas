@@ -9,3 +9,11 @@ App web para el celular con el plan de 14 semanas hacia la Scott Marathon (Minas
 - **Comida:** registro de peso, objetivos por tipo de día, porciones, comidas fijas y menú semanal.
 
 Los datos se guardan en el navegador del teléfono (localStorage). Se puede instalar con "Agregar a pantalla de inicio".
+
+## Sincronización (Railway)
+
+`server.js` sirve la app y guarda los datos en `data/state.json`. Sin dependencias: `npm start`.
+
+- En Railway: desplegar este repositorio y montar un **volumen en `/app/data`** para que los datos no se pierdan en cada despliegue.
+- La primera vez, la app pide crear una clave (botón ☁ arriba). En cada dispositivo nuevo se ingresa la misma clave.
+- En GitHub Pages no hay servidor: la app guarda solo en el navegador.

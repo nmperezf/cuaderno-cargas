@@ -37,9 +37,13 @@ details>summary{cursor:pointer;color:var(--blue);font-weight:600;padding:6px 0}
 .hd{background:#15171a;color:#ecebe7;padding:10px 0 9px}
 .hd .w{display:flex;align-items:center;gap:10px}
 .hd h1{font-size:22px;flex:1}.hd .cd{text-align:right;font-size:12px;opacity:.8}.hd .cd b{display:block;font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-size:22px;color:#ff6b75;opacity:1}
+.sy{height:30px;padding:0 8px;border-radius:8px;border:1px solid #3a3f46;background:none;color:#ecebe7;font-size:12px;white-space:nowrap}.sy.on{border-color:#2f9d55;color:#7fd8a0}
+#syp .card input{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px;margin:6px 0}
+#syp .card button{height:40px;padding:0 14px;border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:700}
 .pl{display:flex;gap:3px;align-items:center}.pl i{width:6px;border-radius:2px;background:var(--red);height:22px}.pl i+i{background:#1f5fbf;height:18px}.pl i+i+i{background:#e8c51d;height:14px}
 </style>
-<header class="hd"><div class="w"><div class="pl" aria-hidden="true"><i></i><i></i><i></i></div><h1>Plan Minas 2027</h1><div class="cd" id="cd"></div></div></header>
+<header class="hd"><div class="w"><div class="pl" aria-hidden="true"><i></i><i></i><i></i></div><h1>Plan Minas 2027</h1><button id="sy" class="sy" aria-label="Sincronización">☁ local</button><div class="cd" id="cd"></div></div></header>
+<div class="w" id="syp" hidden></div>
 
 <style>
 .nav{display:flex;align-items:center;gap:6px;margin:8px 0}
@@ -153,9 +157,57 @@ const local = {
 D = local.all();
 async function put(id, v){
   v.ts = Date.now(); D[id] = v; local.put(id, v);
-  if (store) { try { await store.doc(id).set(v); } catch { return false; } }
+  if (store) { try { await store.doc(id).set(v); } catch { return false; } return true; }
+  if (cloud.on) return cloud.put(id, v);
   return true;
 }
+/* nube propia (Railway): /api en el mismo servidor, protegida con una clave que elegís vos */
+const cloud = {
+  on: false, avail: false, claimed: false,
+  get key(){ try { return localStorage.getItem('plan-minas-key') || ''; } catch { return ''; } },
+  set key(k){ try { localStorage.setItem('plan-minas-key', k); } catch {} },
+  async put(id, v){ try { const r = await fetch('/api/doc/' + id, {method: 'PUT', headers: {'Content-Type': 'application/json', 'x-key': this.key}, body: JSON.stringify(v)}); if (!r.ok) throw 0; return true; } catch { syncUI('error'); return false; } },
+  async pull(){
+    const r = await fetch('/api/data', {headers: {'x-key': this.key}, cache: 'no-store'});
+    if (r.status === 401) { this.on = false; return 'clave'; }
+    if (!r.ok) throw 0;
+    const {docs} = await r.json(), loc = local.all(), merged = {...docs};
+    for (const [k, v] of Object.entries(loc)) if (!docs[k] || (v.ts || 0) > (docs[k].ts || 0)) { merged[k] = v; this.put(k, v); }
+    for (const [k, v] of Object.entries(merged)) local.put(k, v);
+    D = merged; this.on = true; return 'ok';
+  }
+};
+async function cloudStart(){
+  try {
+    const r = await fetch('/api/state', {cache: 'no-store'}); if (!r.ok) return;
+    const s = await r.json(); cloud.avail = true; cloud.claimed = s.claimed;
+    if (s.claimed && cloud.key) { const st = await cloud.pull(); syncUI(st === 'ok' ? 'on' : 'clave'); if (!busy()) render(); }
+    else syncUI('off');
+  } catch {}
+}
+function syncUI(st){
+  const b = $('sy'); b.className = 'sy' + (st === 'on' ? ' on' : '');
+  b.textContent = st === 'on' ? '☁ nube' : st === 'error' ? '☁ error' : '☁ local';
+  b.hidden = !cloud.avail && !store;
+}
+$('sy').onclick = () => {
+  const p = $('syp');
+  if (store) { p.innerHTML = '<div class="card sm">Sincronizado con tu cuenta de Claude.</div>'; p.hidden = !p.hidden; return; }
+  if (!cloud.avail) { p.innerHTML = '<div class="card sm">Esta copia guarda solo en este navegador. Para sincronizar, usá la versión de Railway.</div>'; p.hidden = !p.hidden; return; }
+  p.innerHTML = cloud.on ? '<div class="card sm">Conectado a la nube. Tus datos se sincronizan en todos los dispositivos donde pongas la misma clave.<br><button id="syo" style="margin-top:6px">Desconectar este dispositivo</button></div>'
+    : `<div class="card"><b>${cloud.claimed ? 'Ingresá tu clave' : 'Creá una clave para tus datos'}</b><div class="sm mut">${cloud.claimed ? 'La misma que usaste en el otro dispositivo.' : 'Mínimo 6 caracteres. Se la pedimos a cada dispositivo nuevo; no hay forma de recuperarla.'}</div><input id="syk" type="password" autocomplete="${cloud.claimed ? 'current-password' : 'new-password'}"><button id="syb">${cloud.claimed ? 'Conectar' : 'Crear y conectar'}</button><div class="sm" id="sym" style="color:var(--red);margin-top:4px"></div></div>`;
+  p.hidden = false;
+  if ($('syo')) $('syo').onclick = () => { cloud.key = ''; cloud.on = false; syncUI('off'); p.hidden = true; };
+  if ($('syb')) $('syb').onclick = async () => {
+    const k = $('syk').value; if (k.length < 6) { $('sym').textContent = 'Mínimo 6 caracteres.'; return; }
+    try {
+      if (!cloud.claimed) { const r = await fetch('/api/claim', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({key: k})}); if (!r.ok) { $('sym').textContent = 'No se pudo crear (¿ya existe una clave?). Recargá.'; return; } cloud.claimed = true; }
+      cloud.key = k; const st = await cloud.pull();
+      if (st !== 'ok') { cloud.key = ''; $('sym').textContent = 'Clave incorrecta.'; return; }
+      syncUI('on'); p.hidden = true; render();
+    } catch { $('sym').textContent = 'Sin conexión con el servidor.'; }
+  };
+};
 async function connect(){
   try {
     if (!window.claude || !claude.use) return;
@@ -171,7 +223,7 @@ async function connect(){
       D = remote; store = col;
       if (!busy()) render();
     }, () => {});
-    store = col;
+    store = col; syncUI('on');
   } catch {}
 }
 const busy = () => document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
@@ -361,7 +413,7 @@ function render(){
 }
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
 window.addEventListener('beforeunload', e => { if (gdirty) { e.preventDefault(); e.returnValue = ''; } });
-loadDraft(); render(); connect();
+loadDraft(); render(); syncUI('off'); connect(); cloudStart();
 }
 
 </script>
