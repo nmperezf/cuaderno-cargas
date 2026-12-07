@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
-const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(ROOT, 'data');
 const FILE = path.join(DATA_DIR, 'state.json');
 const TYPES = {'.html': 'text/html; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.js': 'text/javascript'};
 const STATIC = new Set(['/index.html', '/manifest.json', '/icon.svg', '/icon-192.png', '/icon-512.png']);
@@ -76,4 +76,4 @@ http.createServer(async (req, res) => {
       res.end(data);
     });
   } catch (e) { send(res, 400, {error: 'pedido inválido'}); }
-}).listen(PORT, () => console.log('Plan Minas en el puerto ' + PORT));
+}).listen(PORT, () => console.log('Plan Minas en el puerto ' + PORT + ', datos en ' + DATA_DIR));
